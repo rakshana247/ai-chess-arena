@@ -1,0 +1,1760 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Chess Arena: Grandmaster Edition</title>
+    
+    <!-- Tailwind CSS for modern utility layout -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        serif: ['Playfair Display', 'serif'],
+                        mono: ['Fira Code', 'monospace']
+                    },
+                    colors: {
+                        classic: {
+                            gold: '#dfc07d',
+                            goldHover: '#c5a880',
+                            charcoal: '#1c1c1c',
+                            obsidian: '#0b0f17'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <!-- Font Awesome for Premium Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chessboard.js CSS -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.css">
+    
+    <!-- Core Chess Engine & UI Dependencies (jQuery, Chess.js, Chessboard.js) -->
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.js"></script>
+
+    <!-- Google Fonts: Playfair Display, Inter & Fira Code -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=Fira+Code:wght@400;600&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0b0f17;
+            color: #e2e8f0;
+            transition: background-color 0.4s ease, color 0.4s ease;
+        }
+
+        /* Modern minimalist scrollbars */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.02);
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: rgba(223, 192, 125, 0.2);
+            border-radius: 3px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: rgba(223, 192, 125, 0.5);
+        }
+
+        /* Subtle Piece Movement & Highlight Glow Overrides */
+        .board-b72b1 {
+            border: 4px solid #1c1c1c !important;
+            border-radius: 12px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+            overflow: hidden;
+            transition: border-color 0.4s ease, box-shadow 0.4s ease;
+        }
+
+        .highlight-move {
+            box-shadow: inset 0 0 12px 3px rgba(223, 192, 125, 0.6) !important;
+        }
+        .highlight-hint {
+            box-shadow: inset 0 0 14px 4px rgba(34, 211, 238, 0.8) !important; /* Cyan glow for hints */
+        }
+        .highlight-threat {
+            box-shadow: inset 0 0 14px 4px rgba(239, 68, 68, 0.8) !important; /* Red glow for threat alerts */
+        }
+
+        /* Premium Micro-interactions and Scale Hover Effects */
+        .btn-premium {
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+            transform: scale(1);
+        }
+        .btn-premium:hover {
+            transform: translateY(-2px) scale(1.02);
+            box-shadow: 0 0 15px rgba(223, 192, 125, 0.25);
+            filter: brightness(1.1);
+        }
+        .btn-premium:active {
+            transform: translateY(1px) scale(0.98);
+        }
+
+        /* --- Custom Board Themes --- */
+        /* 1. Tournament Theme */
+        .theme-tournament .white-1e1d7 { background-color: #f0d9b5 !important; color: #b58863 !important; }
+        .theme-tournament .black-3c85d { background-color: #b58863 !important; color: #f0d9b5 !important; }
+        
+        /* 2. Neon Theme */
+        .theme-neon .white-1e1d7 { background-color: #1a1b26 !important; border: 1px solid #00f0ff; }
+        .theme-neon .black-3c85d { background-color: #0f1016 !important; border: 1px solid #ff007f; }
+        .theme-neon .piece-4a224 { filter: drop-shadow(0 0 4px currentColor); }
+
+        /* 3. Medieval Theme */
+        .theme-medieval .white-1e1d7 { background-image: url('https://www.transparenttextures.com/patterns/fake-brick.png'); background-color: #efe5d9 !important; color: #a48268 !important; }
+        .theme-medieval .black-3c85d { background-image: url('https://www.transparenttextures.com/patterns/fake-brick.png'); background-color: #a48268 !important; color: #efe5d9 !important; }
+        
+        /* 4. Glass Theme */
+        .theme-glass .board-b72b1 { background: rgba(255, 255, 255, 0.03); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.08); }
+        .theme-glass .white-1e1d7 { background-color: rgba(255, 255, 255, 0.12) !important; }
+        .theme-glass .black-3c85d { background-color: rgba(0, 0, 0, 0.35) !important; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+    </style>
+</head>
+<body class="bg-classic-obsidian text-stone-200 min-h-screen flex flex-col justify-between">
+
+    <!-- Header bar -->
+    <header class="border-b border-stone-900 bg-classic-obsidian/60 backdrop-blur-md sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-4">
+                <button id="menu-btn" class="p-2 text-stone-400 hover:text-stone-100 rounded-lg transition" aria-label="Toggle Menu">
+                    <i class="fa-solid fa-bars-staggered text-lg"></i>
+                </button>
+                <div class="flex items-baseline space-x-3">
+                    <span class="font-serif italic font-semibold text-xl md:text-2xl tracking-wide text-stone-100">AI Arena</span>
+                    <span class="text-[9px] font-mono tracking-widest text-classic-gold uppercase font-semibold">Grandmaster</span>
+                </div>
+            </div>
+            
+            <div class="flex items-center space-x-3">
+                <!-- AI Audio Coach Toggle Switcher -->
+                <button id="speech-toggle-btn" class="p-2 text-stone-400 hover:text-stone-200 transition" title="Toggle Coach Narration">
+                    <i id="speech-icon" class="fa-solid fa-volume-high text-base"></i>
+                </button>
+
+                <!-- Post-Mortem Action Button -->
+                <button id="post-mortem-trigger-btn" class="p-2 text-stone-400 hover:text-classic-gold transition flex items-center gap-1.5 px-3 rounded-lg border border-stone-800 text-xs font-semibold" title="Analyze Game PGN">
+                    <i class="fa-solid fa-square-poll-vertical text-sm text-classic-gold"></i>
+                    <span class="hidden md:inline font-sans">Post-Mortem</span>
+                </button>
+
+                <div id="active-mode-badge" class="flex items-center space-x-1.5 px-3 py-1 bg-stone-900 text-stone-300 rounded-full text-[10px] font-bold uppercase tracking-wider">
+                    <span class="h-1.5 w-1.5 rounded-full bg-classic-gold animate-pulse"></span>
+                    <span id="active-mode-text">DIRECT BATTLE</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Sidebar Control Layout -->
+    <div id="sidebar" class="fixed inset-y-0 left-0 z-50 w-80 bg-classic-charcoal border-r border-stone-900 shadow-2xl transform -translate-x-full transition-transform duration-300 ease-in-out flex flex-col">
+        <div class="p-6 border-b border-stone-900 flex items-center justify-between">
+            <h2 class="font-serif italic text-lg text-stone-100">Arena Controls</h2>
+            <button id="close-menu-btn" class="p-2 text-stone-400 hover:text-stone-100 transition">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+        
+        <div class="p-6 flex-1 overflow-y-auto space-y-6 custom-scrollbar">
+            <!-- Challenger Identity -->
+            <div>
+                <label for="player-name-input" class="block text-[10px] font-bold uppercase tracking-wider text-stone-400 mb-2">Challenger Profile</label>
+                <input id="player-name-input" type="text" value="Challenger One" class="w-full bg-stone-900 border border-stone-800 text-white rounded-lg px-3 py-2 text-xs font-semibold focus:border-classic-gold focus:outline-none transition">
+            </div>
+
+            <!-- Arena Play Modes System -->
+            <div>
+                <label class="block text-[10px] font-bold uppercase tracking-wider text-stone-400 mb-2">Arena Play Mode</label>
+                <div class="grid grid-cols-1 gap-1.5">
+                    <button data-mode="arena" class="mode-select-btn flex items-center justify-between py-2.5 px-3 rounded-lg text-xs font-semibold text-left border border-stone-850 hover:bg-stone-900 transition">
+                        <div>
+                            <p class="font-bold text-stone-100">Anonymous Arena</p>
+                            <p class="text-[9px] text-stone-400">Fight random hidden AI profiles</p>
+                        </div>
+                        <i class="fa-solid fa-mask text-stone-400 text-sm"></i>
+                    </button>
+                    <button data-mode="direct" class="mode-select-btn flex items-center justify-between py-2.5 px-3 rounded-lg text-xs font-semibold text-left border-2 border-classic-gold bg-classic-gold/5 text-stone-100 transition">
+                        <div>
+                            <p class="font-bold text-stone-100">Direct Battle</p>
+                            <p class="text-[9px] text-stone-400">Select specific Gemini models</p>
+                        </div>
+                        <i class="fa-solid fa-crosshairs text-classic-gold text-sm"></i>
+                    </button>
+                    <button data-mode="spectate" class="mode-select-btn flex items-center justify-between py-2.5 px-3 rounded-lg text-xs font-semibold text-left border border-stone-850 hover:bg-stone-900 transition">
+                        <div>
+                            <p class="font-bold text-stone-100">Spectate Duel</p>
+                            <p class="text-[9px] text-stone-400">Watch two AI configurations clash</p>
+                        </div>
+                        <i class="fa-solid fa-eye text-stone-400 text-sm"></i>
+                    </button>
+                    <button data-mode="learn" class="mode-select-btn flex items-center justify-between py-2.5 px-3 rounded-lg text-xs font-semibold text-left border border-stone-850 hover:bg-stone-900 transition">
+                        <div>
+                            <p class="font-bold text-stone-100">Learn from AI</p>
+                            <p class="text-[9px] text-stone-400">Live position coaching assistance</p>
+                        </div>
+                        <i class="fa-solid fa-graduation-cap text-stone-400 text-sm"></i>
+                    </button>
+                    <button data-mode="friend" class="mode-select-btn flex items-center justify-between py-2.5 px-3 rounded-lg text-xs font-semibold text-left border border-stone-850 hover:bg-stone-900 transition">
+                        <div>
+                            <p class="font-bold text-stone-100">Offline Pass & Play</p>
+                            <p class="text-[9px] text-stone-400">Play local games with zero automation</p>
+                        </div>
+                        <i class="fa-solid fa-user-group text-stone-400 text-sm"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Dynamic Settings Config Box -->
+            <div id="direct-settings-box" class="space-y-4">
+                <div>
+                    <label for="direct-model-select" class="block text-[10px] font-bold uppercase tracking-wider text-stone-400 mb-1.5">Opponent Engine Model</label>
+                    <select id="direct-model-select" class="w-full bg-stone-900 border border-stone-800 text-white rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:border-classic-gold">
+                        <option value="gemini-3-flash-preview" selected>Gemini 3 Flash (Optimized)</option>
+                        <option value="gemini-1.5-flash">Gemini 1.5 Flash (Strategic Speed)</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="ai-difficulty" class="block text-[10px] font-bold uppercase tracking-wider text-stone-400 mb-1.5">Adaptive Difficulty Level</label>
+                    <select id="ai-difficulty" class="w-full bg-stone-900 border border-stone-800 text-white rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:border-classic-gold">
+                        <option value="casual">Casual Learner (Adaptive Soft)</option>
+                        <option value="tactician" selected>Strategic Tactician (Standard Match)</option>
+                        <option value="grandmaster">Grandmaster Pro (Full Calculus)</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="voice-style-select" class="block text-[10px] font-bold uppercase tracking-wider text-stone-400 mb-1.5">Commentary Voice Style</label>
+                    <select id="voice-style-select" class="w-full bg-stone-900 border border-stone-800 text-white rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:border-classic-gold">
+                        <option value="coach" selected>Grandmaster Coach (Educational)</option>
+                        <option value="professor">Calm Professor (Positional Theory)</option>
+                        <option value="rival">Rival Aggressive (Playful Banter)</option>
+                        <option value="commentator">Funny Commentator (Hype Action)</option>
+                        <option value="analyst">Strategic Analyst (Technical Evaluation)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="space-y-4 border-t border-stone-800 pt-4">
+                <div>
+                    <div class="flex justify-between items-center mb-1">
+                        <label for="api-key" class="block text-[10px] font-bold uppercase tracking-wider text-stone-400">Workspace Gemini Key</label>
+                        <span class="text-[9px] text-classic-gold font-bold">(Optional Override)</span>
+                    </div>
+                    <div class="relative">
+                        <input id="api-key" type="password" placeholder="Using workspace key..." class="w-full bg-stone-900 border border-stone-800 text-white rounded-lg pl-3 pr-10 py-1.5 text-xs focus:outline-none">
+                        <button id="toggle-key-visibility" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-200">
+                            <i class="fa-solid fa-eye text-[11px]"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div>
+                    <label for="board-theme-select" class="block text-[10px] font-bold uppercase tracking-wider text-stone-400 mb-1.5">Chessboard Aesthetics</label>
+                    <select id="board-theme-select" class="w-full bg-stone-900 border border-stone-800 text-white rounded-lg px-2 py-1.5 text-xs focus:outline-none">
+                        <option value="theme-tournament" selected>🏟️ Tournament Professional</option>
+                        <option value="theme-neon">⚡ Neon Cyber Grid</option>
+                        <option value="theme-medieval">🪵 Medieval Antique</option>
+                        <option value="theme-glass">💎 Frosted Glass Prism</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <div class="p-6 border-t border-stone-900">
+            <button id="save-sidebar-settings" class="w-full bg-stone-900 hover:bg-classic-gold hover:text-stone-950 text-white font-bold py-2 px-4 rounded-lg text-xs transition duration-300 tracking-wide">
+                Apply Configurations
+            </button>
+        </div>
+    </div>
+    
+    <div id="sidebar-overlay" class="fixed inset-0 bg-black/60 z-40 hidden transition-opacity"></div>
+
+    <!-- MAIN GRID CONTAINER -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-4 md:p-6 flex flex-col lg:flex-row gap-6 items-start justify-center">
+        
+        <!-- Left Panel: Metrics, Captured Material, Daily Missions -->
+        <div class="w-full lg:w-[26%] flex flex-col gap-4">
+            
+            <!-- Strategic ELO Balance Monitor -->
+            <div class="bg-[#121620] rounded-xl p-4 border border-stone-850 shadow-md">
+                <h3 class="text-[10px] font-bold uppercase tracking-widest text-stone-400 flex items-center gap-2 mb-3">
+                    <i class="fa-solid fa-trophy text-classic-gold"></i> Championship ELO
+                </h3>
+                <div class="flex items-center justify-between">
+                    <div>
+                        <span class="text-xs text-stone-400 block font-medium">Player Rating</span>
+                        <span id="player-elo-lbl" class="text-2xl font-black font-mono text-white tracking-wider">1200</span>
+                    </div>
+                    <div class="text-right">
+                        <span class="text-xs text-stone-400 block font-medium">Rank Tier</span>
+                        <span id="player-rank-tier" class="text-xs font-bold text-classic-gold uppercase font-mono tracking-wider">Contender</span>
+                    </div>
+                </div>
+                <!-- XP progression bar -->
+                <div class="mt-3.5">
+                    <div class="flex justify-between text-[9px] font-mono font-bold text-stone-400 mb-1">
+                        <span>XP Progress</span>
+                        <span id="xp-progress-txt">0 / 1000</span>
+                    </div>
+                    <div class="w-full bg-stone-900 h-1.5 rounded-full overflow-hidden">
+                        <div id="xp-progress-bar" class="bg-gradient-to-r from-amber-400 to-yellow-600 h-full transition-all duration-500" style="width: 0%;"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Material Balance Captured Side Trays -->
+            <div class="bg-[#121620] rounded-xl p-4 border border-stone-850 shadow-md flex flex-col gap-3">
+                <h3 class="text-[10px] font-bold uppercase tracking-widest text-stone-400 flex items-center gap-2">
+                    <i class="fa-solid fa-skull"></i> Slain Material Trays
+                </h3>
+                <div class="space-y-2">
+                    <!-- White captures of Black pieces -->
+                    <div class="bg-stone-900/40 border border-stone-850 p-2.5 rounded-lg flex items-center justify-between">
+                        <div>
+                            <span class="text-[8px] font-mono font-bold text-stone-400 block uppercase mb-1">White Captures</span>
+                            <div id="white-captures-tray" class="flex flex-wrap gap-0.5 text-stone-200 text-lg leading-none min-h-[20px]">-</div>
+                        </div>
+                        <span id="white-advantage-badge" class="hidden text-[10px] font-mono font-black px-1.5 py-0.5 rounded bg-green-500/10 text-green-400 border border-green-500/20">+0</span>
+                    </div>
+                    <!-- Black captures of White pieces -->
+                    <div class="bg-stone-900/40 border border-stone-850 p-2.5 rounded-lg flex items-center justify-between">
+                        <div>
+                            <span class="text-[8px] font-mono font-bold text-stone-400 block uppercase mb-1">Black Captures</span>
+                            <div id="black-captures-tray" class="flex flex-wrap gap-0.5 text-stone-200 text-lg leading-none min-h-[20px]">-</div>
+                        </div>
+                        <span id="black-advantage-badge" class="hidden text-[10px] font-mono font-black px-1.5 py-0.5 rounded bg-red-500/10 text-red-400 border border-red-500/20">+0</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Live Daily Challenge Missions -->
+            <div class="bg-[#121620] rounded-xl p-4 border border-stone-850 shadow-md">
+                <div class="flex justify-between items-center mb-3">
+                    <h3 class="text-[10px] font-bold uppercase tracking-widest text-stone-400 flex items-center gap-2">
+                        <i class="fa-solid fa-circle-nodes"></i> Daily Mission Tasks
+                    </h3>
+                    <span id="daily-streak-badge" class="text-[8px] font-mono font-bold uppercase px-2 py-0.5 rounded bg-classic-gold/10 text-classic-gold border border-classic-gold/20">Streak: 1d</span>
+                </div>
+                <div id="missions-list-container" class="space-y-2.5">
+                    <!-- Loaded dynamically via js state arrays -->
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Center Column: Evaluation win-probability, Interactive Board, Control Dock -->
+        <div class="w-full lg:w-[48%] flex flex-col items-center gap-4">
+            
+            <!-- Real-time Position Evaluation Win-Probability Bar -->
+            <div class="w-full bg-[#121620] px-4 py-3 border border-stone-850 rounded-xl shadow-sm space-y-2">
+                <div class="flex justify-between items-center text-[10px] font-mono font-bold uppercase tracking-wider text-stone-400">
+                    <span>Win Evaluation Balance</span>
+                    <span id="eval-status-txt" class="text-classic-gold">Equal Position (0.00)</span>
+                </div>
+                <div class="w-full bg-stone-800 h-2 rounded-full overflow-hidden flex relative shadow-inner">
+                    <div id="white-eval-bar" class="bg-stone-100 h-full transition-all duration-500" style="width: 50%;"></div>
+                    <div id="black-eval-bar" class="bg-classic-gold h-full transition-all duration-500" style="width: 50%;"></div>
+                </div>
+            </div>
+
+            <!-- Opponent Identity Banner -->
+            <div class="w-full bg-[#121620] px-4 py-2.5 border border-stone-850 rounded-xl flex items-center justify-between shadow-sm">
+                <div class="flex items-center space-x-3">
+                    <div class="p-2 bg-stone-900 rounded-lg text-classic-gold text-lg" id="black-avatar">
+                        🤖
+                    </div>
+                    <div>
+                        <span class="block font-bold text-sm" id="black-name-lbl">Orion (Tactical Aggressive)</span>
+                        <span class="text-[9px] text-stone-400 font-bold tracking-wider uppercase" id="black-sub-lbl">Black side ELO 1350</span>
+                    </div>
+                </div>
+                <div id="timer-black" class="text-xl font-bold font-mono text-stone-100 tracking-wider">10:00</div>
+            </div>
+
+            <!-- Responsive Interactive Board View -->
+            <div class="w-full aspect-square max-w-[480px] relative">
+                <div id="board" class="w-full h-full theme-tournament"></div>
+            </div>
+
+            <!-- Active Challenger Profile Identity Banner -->
+            <div class="w-full bg-[#121620] px-4 py-2.5 border border-stone-850 rounded-xl flex items-center justify-between shadow-sm">
+                <div class="flex items-center space-x-3">
+                    <div class="p-2 bg-stone-900 rounded-lg text-stone-300 text-lg" id="white-avatar">
+                        👤
+                    </div>
+                    <div>
+                        <span class="block font-bold text-sm" id="white-name-lbl">Challenger One</span>
+                        <span class="text-[9px] text-stone-400 font-bold tracking-wider uppercase">White side</span>
+                    </div>
+                </div>
+                <div id="timer-white" class="text-xl font-bold font-mono text-stone-100 tracking-wider">10:00</div>
+            </div>
+
+            <!-- Interactive Core Command Button Grid -->
+            <div class="w-full grid grid-cols-4 gap-2">
+                <button id="start-btn" class="btn-premium flex flex-col items-center justify-center py-2 bg-gradient-to-r from-yellow-600 to-amber-700 text-white font-bold rounded-lg shadow-sm">
+                    <i class="fa-solid fa-play text-xs mb-0.5"></i>
+                    <span class="text-[8px] tracking-wider uppercase font-bold">Start</span>
+                </button>
+                <button id="hint-btn" class="btn-premium flex flex-col items-center justify-center py-2 bg-stone-900 border border-stone-850 text-stone-300 font-bold rounded-lg shadow-sm">
+                    <i class="fa-solid fa-lightbulb text-xs mb-0.5 text-cyan-400"></i>
+                    <span class="text-[8px] tracking-wider uppercase font-bold text-cyan-400">Hint</span>
+                </button>
+                <button id="undo-btn" class="btn-premium flex flex-col items-center justify-center py-2 bg-stone-900 border border-stone-850 text-stone-300 font-bold rounded-lg shadow-sm">
+                    <i class="fa-solid fa-rotate-left text-xs mb-0.5 text-rose-400"></i>
+                    <span class="text-[8px] tracking-wider uppercase font-bold text-rose-400">Undo</span>
+                </button>
+                <button id="reset-btn" class="btn-premium flex flex-col items-center justify-center py-2 bg-stone-900 border border-stone-850 text-stone-300 font-bold rounded-lg shadow-sm">
+                    <i class="fa-solid fa-arrow-rotate-right text-xs mb-0.5"></i>
+                    <span class="text-[8px] tracking-wider uppercase font-bold">Reset</span>
+                </button>
+            </div>
+
+            <div id="arena-reveal-deck" class="w-full hidden">
+                <button id="reveal-anonymous-btn" class="btn-premium w-full py-2.5 bg-stone-900 hover:bg-classic-gold hover:text-stone-950 text-stone-100 text-xs font-semibold rounded-lg shadow-sm border border-stone-850 transition duration-300 flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-mask"></i> Reveal Model Identity
+                </button>
+            </div>
+
+        </div>
+
+        <!-- Right Column: Navigation Tabs, Real-time Coach Chat, PGN Battle Replay Timeline -->
+        <div class="w-full lg:w-[26%] flex flex-col gap-4">
+            
+            <div class="bg-[#121620] rounded-xl p-4 border border-stone-850 shadow-md flex flex-col h-[480px]">
+                
+                <div class="flex justify-between items-center border-b border-stone-900 pb-2 mb-3">
+                    <div class="flex space-x-2.5">
+                        <button id="tab-insight-btn" class="text-[9px] font-bold uppercase tracking-wider border-b-2 border-classic-gold pb-1 text-stone-100">
+                            Logs
+                        </button>
+                        <button id="tab-chat-btn" class="text-[9px] font-bold uppercase tracking-wider text-stone-400 pb-1 hover:text-stone-200">
+                            Coach Chat
+                        </button>
+                        <button id="tab-replay-btn" class="text-[9px] font-bold uppercase tracking-wider text-stone-400 pb-1 hover:text-stone-200">
+                            Replay Timeline
+                        </button>
+                        <button id="tab-community-btn" class="text-[9px] font-bold uppercase tracking-wider text-stone-400 pb-1 hover:text-stone-200">
+                            Community
+                        </button>
+                    </div>
+                    
+                    <div id="ai-typing-loader" class="hidden items-center space-x-1">
+                        <div class="w-1 h-1 bg-classic-gold rounded-full animate-bounce" style="animation-delay: 0.1s"></div>
+                        <div class="w-1 h-1 bg-classic-gold rounded-full animate-bounce" style="animation-delay: 0.2s"></div>
+                        <div class="w-1 h-1 bg-classic-gold rounded-full animate-bounce" style="animation-delay: 0.3s"></div>
+                    </div>
+                </div>
+                
+                <!-- TAB PANEL 1: Dynamic Commentary Insights -->
+                <div id="panel-insight" class="flex-1 flex flex-col min-h-0">
+                    <div id="ai-commentary" class="flex-1 overflow-y-auto custom-scrollbar text-[11px] leading-relaxed text-stone-400 bg-stone-950 p-3 rounded-lg border border-stone-900 pr-1 italic font-serif">
+                        Clash your models or play a direct battle to start commentary insights stream.
+                    </div>
+                </div>
+
+                <!-- TAB PANEL 2: Real-time Coach Chat -->
+                <div id="panel-chat" class="hidden flex-1 flex flex-col min-h-0">
+                    <div id="chat-messages-log" class="flex-1 overflow-y-auto custom-scrollbar text-[10px] space-y-2.5 bg-stone-950 p-3 rounded-lg border border-stone-900 mb-2">
+                        <div class="text-stone-500 italic text-center text-[9px]">Ask coach about position guidelines or theory.</div>
+                    </div>
+                    <form id="chat-submit-form" class="flex gap-1.5">
+                        <input id="chat-input-text" type="text" placeholder="Ask Coach..." class="flex-grow bg-stone-900 border border-stone-800 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-classic-gold text-white">
+                        <button type="submit" class="bg-stone-900 hover:bg-classic-gold text-white hover:text-stone-950 rounded-lg px-3 py-1.5 text-xs flex items-center justify-center transition">
+                            <i class="fa-solid fa-paper-plane text-[10px]"></i>
+                        </button>
+                    </form>
+                </div>
+
+                <!-- TAB PANEL 3: Interactive Replay Timeline -->
+                <div id="panel-replay" class="hidden flex-1 flex flex-col min-h-0">
+                    <div class="bg-stone-950/60 p-2 border border-stone-900 rounded mb-2 flex justify-between items-center">
+                        <span class="text-[9px] font-mono text-stone-400">TIMELINE VIEWER</span>
+                        <div class="flex gap-1">
+                            <button id="replay-btn-first" class="px-1.5 py-0.5 bg-stone-900 hover:bg-stone-850 rounded text-stone-200 text-[10px]">⏮️</button>
+                            <button id="replay-btn-prev" class="px-1.5 py-0.5 bg-stone-900 hover:bg-stone-850 rounded text-stone-200 text-[10px]">◀️</button>
+                            <button id="replay-btn-next" class="px-1.5 py-0.5 bg-stone-900 hover:bg-stone-850 rounded text-stone-200 text-[10px]">▶️</button>
+                            <button id="replay-btn-last" class="px-1.5 py-0.5 bg-stone-900 hover:bg-stone-850 rounded text-stone-200 text-[10px]">⏭️</button>
+                        </div>
+                    </div>
+                    <div id="replay-timeline-list" class="flex-grow overflow-y-auto custom-scrollbar text-[10px] space-y-1 bg-stone-950 p-2.5 rounded-lg border border-stone-900">
+                        <div class="text-stone-500 italic text-center py-6">Timeline is built automatically as moves are registered.</div>
+                    </div>
+                </div>
+
+                <!-- TAB PANEL 4: Community Feed Simulator -->
+                <div id="panel-community" class="hidden flex-grow overflow-y-auto custom-scrollbar text-[10px] space-y-2">
+                    <div class="bg-stone-950 p-3 rounded-lg border border-stone-900 space-y-1">
+                        <span class="block text-classic-gold font-bold text-[9px] uppercase">🔥 Trending Game Feed</span>
+                        <p class="text-stone-400 text-[9px] leading-relaxed">Watch other active players, copy match FEN markers, or challenge a peer to private battles.</p>
+                    </div>
+                    <div class="bg-stone-950 p-2 rounded-lg border border-stone-900 flex justify-between items-center">
+                        <div>
+                            <span class="font-bold text-stone-200 block">GM Alpha vs GM Beta</span>
+                            <span class="text-[9px] text-green-400">● Live 128 Spectating</span>
+                        </div>
+                        <button class="px-2 py-1 bg-stone-900 hover:bg-classic-gold text-stone-300 hover:text-stone-950 rounded text-[9px] font-bold">Watch</button>
+                    </div>
+                    <div class="bg-stone-950 p-2 rounded-lg border border-stone-900 flex justify-between items-center">
+                        <div>
+                            <span class="font-bold text-stone-200 block">Peer Arena Queue</span>
+                            <span class="text-[9px] text-stone-400">Estimated Match Delay: 12s</span>
+                        </div>
+                        <button class="px-2 py-1 bg-stone-900 hover:bg-classic-gold text-stone-300 hover:text-stone-950 rounded text-[9px] font-bold">Join</button>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Dynamic Coaching Live HUD Alert Frame -->
+            <div id="coaching-hud-alert" class="bg-stone-950 border border-stone-850 p-3 rounded-xl flex items-start gap-2.5 shadow-md">
+                <span class="text-xl mt-0.5">💡</span>
+                <div>
+                    <span class="text-[8px] font-mono font-bold uppercase text-cyan-400 block tracking-widest mb-0.5">Coaching Assistant Feed</span>
+                    <p id="coaching-advisor-text" class="text-[10px] text-stone-400 leading-relaxed font-sans">Wait for active White moves to trigger threat calculation alerts.</p>
+                </div>
+            </div>
+
+        </div>
+
+    </main>
+
+    <!-- Secrets Reveal Arena Modal -->
+    <div id="reveal-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 hidden p-4 animate-fade-in">
+        <div class="bg-classic-charcoal border border-stone-850 rounded-xl max-w-sm w-full p-6 relative shadow-2xl">
+            <div class="text-center space-y-4">
+                <div class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-stone-900 text-classic-gold text-xl">
+                    <i class="fa-solid fa-circle-question"></i>
+                </div>
+                <h3 class="font-serif italic text-lg text-stone-100">Identity Identified</h3>
+                <div class="bg-stone-950 p-4 rounded-lg border border-stone-900">
+                    <p class="text-[8px] font-mono font-bold text-stone-400 uppercase tracking-widest mb-1">Target Engine Name</p>
+                    <p id="reveal-persona-title" class="font-bold text-sm text-classic-gold">Secret Profile</p>
+                    <div class="h-px bg-stone-900 my-2.5"></div>
+                    <p class="text-[8px] font-mono font-bold text-stone-400 uppercase tracking-widest mb-1">Underlying Tactics</p>
+                    <p id="reveal-persona-desc" class="text-[11px] text-stone-400 leading-relaxed">Hidden statistics description profile.</p>
+                </div>
+                <button id="close-reveal-modal" class="w-full btn-premium bg-stone-900 hover:bg-classic-gold hover:text-stone-950 text-white font-bold py-2 rounded-lg text-xs tracking-wide uppercase">
+                    Acknowledge
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- AI Game Analysis Report Card Modal (Post-Mortem Review) -->
+    <div id="analysis-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 hidden p-4 animate-fade-in">
+        <div class="bg-classic-charcoal border border-stone-850 rounded-xl max-w-md w-full p-6 flex flex-col max-h-[80vh] shadow-2xl">
+            <div class="flex items-center justify-between border-b border-stone-900 pb-3 mb-4">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-graduation-cap text-classic-gold text-lg"></i>
+                    <div>
+                        <h3 class="font-serif italic text-base text-stone-100">Battle Post-Mortem Report</h3>
+                        <span class="text-[8px] text-stone-400 font-bold uppercase tracking-widest">Calculated PGN Evaluation Summary</span>
+                    </div>
+                </div>
+                <button id="close-analysis-modal" class="text-stone-400 hover:text-stone-200">
+                    <i class="fa-solid fa-xmark text-base"></i>
+                </button>
+            </div>
+
+            <div id="analysis-loader" class="flex flex-col items-center justify-center py-10 space-y-3">
+                <div class="w-8 h-8 border-2 border-classic-gold border-t-transparent rounded-full animate-spin"></div>
+                <span class="text-[10px] font-mono font-bold text-stone-400 animate-pulse uppercase tracking-widest">Deconstructing Match Moves...</span>
+            </div>
+
+            <div id="analysis-content" class="space-y-4 flex-1 overflow-y-auto custom-scrollbar pr-1 hidden text-xs leading-relaxed text-stone-400">
+                <div class="bg-stone-950 p-4 rounded-lg border border-stone-900">
+                    <span class="text-[8px] font-mono font-bold text-stone-400 uppercase tracking-widest block mb-1">Analyzed System Opening</span>
+                    <h4 id="analysis-opening-title" class="font-bold text-xs text-classic-gold">Classic Defense Systems</h4>
+                    <p id="analysis-opening-desc" class="text-[10px] text-stone-500 mt-1">Details explaining early development metrics.</p>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="bg-stone-950 p-3 rounded-lg border border-stone-900">
+                        <span class="text-[8px] font-mono font-bold text-rose-400 uppercase tracking-widest block mb-0.5">Critical Turn</span>
+                        <p id="analysis-blunder" class="text-[10px] text-stone-300 font-medium">Analyzing blunders...</p>
+                    </div>
+                    <div class="bg-stone-950 p-3 rounded-lg border border-stone-900">
+                        <span class="text-[8px] font-mono font-bold text-classic-gold uppercase tracking-widest block mb-0.5">MVP Piece Target</span>
+                        <p id="analysis-mvp" class="text-[10px] text-stone-300 font-medium">Finding best performer...</p>
+                    </div>
+                </div>
+                <div class="bg-stone-950 p-4 rounded-lg border border-stone-900 space-y-2">
+                    <span class="text-[8px] font-mono font-bold text-stone-400 uppercase tracking-widest block">💡 Grandmaster Strategy Adjustments</span>
+                    <ul id="analysis-pointers" class="list-disc pl-4 space-y-1.5 text-[10.5px]">
+                        <!-- Populated dynamically via JS -->
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- PREVENT ALERT WINDOWS STRICTLY ---
+        window.alert = function(msg) {
+            console.warn("Muted native alert call: " + msg);
+            // Replaced with custom dynamic UI toast block
+            showCustomToast(msg);
+        };
+
+        // Custom toast element
+        function showCustomToast(message) {
+            const container = document.getElementById('chat-messages-log');
+            const toast = document.createElement('div');
+            toast.className = "p-2 bg-stone-900 border border-stone-850 text-stone-200 text-[10px] rounded animate-fade-in";
+            toast.innerHTML = `<span class="text-classic-gold font-bold">📢 system alert:</span> ${message}`;
+            container.appendChild(toast);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        // --- GLOBAL APP STATES AND ENUM REGISTRATION ---
+        let game = new Chess();
+        let board = null;
+        let isTtsEnabled = true;
+        let playMode = 'direct'; // direct, arena, spectate, learn, friend
+        let isGameRunning = false;
+        let activeWhiteTimer = 600;
+        let activeBlackTimer = 600;
+        let timerInterval = null;
+        let currentTimelineIndex = -1;
+        let moveHistoryStates = []; // Stack of {fen, san} for chronological timeline scrubbing
+
+        // Arena Anonymous Persona Database List
+        const anonymousPersonaList = [
+            { name: "Scythe (Aggressive Rogue)", code: "rogue", desc: "Launches dynamic flank pawn storms and sacrifices material for tempo.", avatar: "🎭", elo: 1400 },
+            { name: "Turtle (Defensive Bastion)", code: "turtle", desc: "Prioritizes deep castle security structures, creating cramped and solid boards.", avatar: "🐢", elo: 1250 },
+            { name: "Viper (Strategic Trapper)", code: "viper", desc: "Focuses on deep bishop pin lines and wait structures to capitalize on mistake errors.", avatar: "🐍", elo: 1480 },
+            { name: "Tome (Positional Academic)", code: "tome", desc: "Fights strictly for standard classic development principles and pawn block structures.", avatar: "📜", elo: 1300 }
+        ];
+        let currentAnonymousPersona = anonymousPersonaList[0];
+
+        // --- LOCALSTORAGE STATS MATRIX ---
+        let arenaStats = {
+            elo: 1200,
+            xp: 220,
+            streak: 1,
+            missions: [
+                { id: "castle", text: "Secure King safety with Castling maneuver", done: false, target: 1, current: 0, rewardXp: 200 },
+                { id: "check", text: "Deliver check to Opponent's system", done: false, target: 1, current: 0, rewardXp: 150 },
+                { id: "win_ai", text: "Defeat a high ELO calculated AI model", done: false, target: 1, current: 0, rewardXp: 300 }
+            ],
+            aiMemory: {
+                rogue: "Last time you overused bishops — I'm preparing counter strategies.",
+                turtle: "Your tactical pawn pushes are fast; I will maintain structural integrity.",
+                viper: "Beware the dark square bishop pins you ignored last battle.",
+                tome: "Your positional timing has shown consistency. Let us proceed."
+            }
+        };
+
+        // Load stats from LocalStorage if present
+        function loadArenaStats() {
+            const raw = localStorage.getItem('arena_grandmaster_stats_2026');
+            if (raw) {
+                try {
+                    arenaStats = JSON.parse(raw);
+                } catch(e) {
+                    console.error("Failed parsing localStorage variables.", e);
+                }
+            }
+            // Bind interface labels
+            document.getElementById('player-elo-lbl').innerText = arenaStats.elo;
+            document.getElementById('daily-streak-badge').innerText = `Streak: ${arenaStats.streak}d`;
+            
+            // Render xp progression percentages
+            let xpPercent = (arenaStats.xp % 1000) / 10;
+            document.getElementById('xp-progress-bar').style.width = `${xpPercent}%`;
+            document.getElementById('xp-progress-txt').innerText = `${arenaStats.xp % 1000} / 1000`;
+            
+            // Update Rank Title text
+            let rank = "Contender";
+            if (arenaStats.elo >= 1400) rank = "Master Candidate";
+            if (arenaStats.elo >= 1600) rank = "Grandmaster Pro";
+            document.getElementById('player-rank-tier').innerText = rank;
+
+            renderMissions();
+        }
+
+        function saveArenaStats() {
+            localStorage.setItem('arena_grandmaster_stats_2026', JSON.stringify(arenaStats));
+        }
+
+        function renderMissions() {
+            const container = document.getElementById('missions-list-container');
+            container.innerHTML = '';
+            arenaStats.missions.forEach(m => {
+                const item = document.createElement('div');
+                item.className = "p-2.5 bg-stone-900/40 border border-stone-850 rounded-lg text-xs flex items-center justify-between gap-2.5";
+                item.innerHTML = `
+                    <div class="flex-grow">
+                        <p class="text-stone-300 font-medium text-[11px]">${m.text}</p>
+                        <div class="w-full bg-stone-800 h-1 rounded-full overflow-hidden mt-1.5">
+                            <div class="bg-gradient-to-r from-amber-400 to-yellow-600 h-full" style="width: ${m.done ? 100 : (m.current / m.target) * 100}%"></div>
+                        </div>
+                    </div>
+                    <div class="text-right shrink-0">
+                        <span class="text-[10px] font-mono font-bold text-classic-gold block">+${m.rewardXp} XP</span>
+                        <span class="text-[9px] ${m.done ? 'text-green-400' : 'text-stone-500'} font-bold">${m.done ? 'COMPLETE' : 'ACTIVE'}</span>
+                    </div>
+                `;
+                container.appendChild(item);
+            });
+        }
+
+        // --- STREAMING_CHUNK: Dynamic Material Capture Handlers and Advantage Metrics ---
+        // Side material capture tracker
+        function updateCapturedPiecesAndValue() {
+            const startCount = {
+                p: 8, n: 2, b: 2, r: 2, q: 1,
+                P: 8, N: 2, B: 2, R: 2, Q: 1
+            };
+            const currentCount = {
+                p: 0, n: 0, b: 0, r: 0, q: 0,
+                P: 0, N: 0, B: 0, R: 0, Q: 0
+            };
+
+            const weights = { p: 1, n: 3, b: 3, r: 5, q: 9 };
+
+            // Scan board grid
+            game.board().forEach(row => {
+                row.forEach(sq => {
+                    if (sq) {
+                        const key = sq.color === 'w' ? sq.type.toUpperCase() : sq.type.toLowerCase();
+                        currentCount[key]++;
+                    }
+                });
+            });
+
+            const symWhite = { P: '♙', N: '♘', B: '♗', R: '♖', Q: '♕' };
+            const symBlack = { p: '♟', n: '♞', b: '♝', r: '♜', q: '♛' };
+
+            let wCapturesHtml = '';
+            let whiteMaterialSum = 0;
+            Object.keys(symBlack).forEach(p => {
+                const diff = startCount[p] - currentCount[p];
+                if (diff > 0) {
+                    wCapturesHtml += `<span class="inline-block tracking-tighter">${symBlack[p].repeat(diff)}</span>`;
+                    whiteMaterialSum += weights[p] * diff;
+                }
+            });
+
+            let bCapturesHtml = '';
+            let blackMaterialSum = 0;
+            Object.keys(symWhite).forEach(p => {
+                const diff = startCount[p] - currentCount[p];
+                if (diff > 0) {
+                    bCapturesHtml += `<span class="inline-block tracking-tighter">${symWhite[p].repeat(diff)}</span>`;
+                    blackMaterialSum += weights[p.toLowerCase()] * diff;
+                }
+            });
+
+            document.getElementById('white-captures-tray').innerHTML = wCapturesHtml || '-';
+            document.getElementById('black-captures-tray').innerHTML = bCapturesHtml || '-';
+
+            const wAdv = document.getElementById('white-advantage-badge');
+            const bAdv = document.getElementById('black-advantage-badge');
+
+            if (whiteMaterialSum === blackMaterialSum) {
+                wAdv.classList.add('hidden');
+                bAdv.classList.add('hidden');
+                updateEvaluationBar(50, "Equal Material Balanced (0.00)");
+            } else if (whiteMaterialSum > blackMaterialSum) {
+                const diff = whiteMaterialSum - blackMaterialSum;
+                wAdv.innerText = `+${diff}`;
+                wAdv.classList.remove('hidden');
+                bAdv.classList.add('hidden');
+                updateEvaluationBar(50 + Math.min(diff * 3.5, 45), `White Material Lead (+${diff})`);
+            } else {
+                const diff = blackMaterialSum - whiteMaterialSum;
+                bAdv.innerText = `+${diff}`;
+                bAdv.classList.remove('hidden');
+                wAdv.classList.add('hidden');
+                updateEvaluationBar(50 - Math.min(diff * 3.5, 45), `Black Material Lead (+${diff})`);
+            }
+        }
+
+        function updateEvaluationBar(whiteChance, label) {
+            document.getElementById('white-eval-bar').style.width = `${whiteChance}%`;
+            document.getElementById('black-eval-bar').style.width = `${100 - whiteChance}%`;
+            document.getElementById('eval-status-txt').innerText = label;
+        }
+
+        // --- STREAMING_CHUNK: Integrating Robust Gemini API Query Mechanism with Stable Fallback ---
+        // Robust query mechanism
+        async function queryGemini(payload, modelName = "gemini-3-flash-preview") {
+            let activeModel = modelName;
+            const customKey = document.getElementById('api-key').value.trim();
+            const apiKey = customKey || ""; // Canvas injects standard workspace keys automatically if left blank
+            
+            const getApiUrl = (model) => `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+            let apiUrl = getApiUrl(activeModel);
+
+            const maxRetries = 3;
+            let currentDelay = 1000;
+
+            for (let attempt = 1; attempt <= maxRetries; attempt++) {
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (response.ok) {
+                        return await response.json();
+                    } else if (response.status === 403) {
+                        // Immediately fall back to standard flash-1.5 if forbidden response code hits
+                        if (activeModel !== "gemini-1.5-flash") {
+                            console.warn(`Fallback triggered: Swapping ${activeModel} -> gemini-1.5-flash`);
+                            activeModel = "gemini-1.5-flash";
+                            apiUrl = getApiUrl(activeModel);
+                            continue;
+                        }
+                        throw new Error(`Forbidden response status: ${response.status}`);
+                    } else if (response.status === 429) {
+                        // Exponential backoff logic for rate throttling limits
+                        await new Promise(resolve => setTimeout(resolve, currentDelay));
+                        currentDelay *= 2;
+                    } else {
+                        throw new Error(`Response exception code: ${response.status}`);
+                    }
+                } catch (err) {
+                    if (attempt === maxRetries) throw err;
+                    await new Promise(resolve => setTimeout(resolve, currentDelay));
+                    currentDelay *= 2;
+                }
+            }
+        }
+
+        // --- STREAMING_CHUNK: AI Voice Commentary & Narration Synthesizers ---
+        // Web speech speech synthesis engine
+        function speakNarration(text) {
+            if (!isTtsEnabled || !('speechSynthesis' in window)) return;
+            window.speechSynthesis.cancel();
+            
+            const utterance = new SpeechSynthesisUtterance(text);
+            const style = document.getElementById('voice-style-select').value;
+            
+            switch(style) {
+                case 'professor':
+                    utterance.rate = 0.85; utterance.pitch = 0.95; break;
+                case 'rival':
+                    utterance.rate = 1.15; utterance.pitch = 1.15; break;
+                case 'commentator':
+                    utterance.rate = 1.25; utterance.pitch = 1.05; break;
+                case 'analyst':
+                    utterance.rate = 0.90; utterance.pitch = 0.90; break;
+                default: // coach
+                    utterance.rate = 0.98; utterance.pitch = 1.0; break;
+            }
+            window.speechSynthesis.speak(utterance);
+        }
+
+        // --- STREAMING_CHUNK: Core Chess Arena Automation Systems ---
+        // Automated spectator dual clash timer
+        let spectateTimer = null;
+        async function runSpectatorDuelCycle() {
+            if (playMode !== 'spectate' || !isGameRunning || game.game_over()) {
+                stopSpectatorDuel();
+                return;
+            }
+
+            const activeTurn = game.turn();
+            const legal = game.moves();
+            if (legal.length === 0) {
+                stopSpectatorDuel();
+                return;
+            }
+
+            document.getElementById('ai-typing-loader').classList.remove('hidden');
+            document.getElementById('ai-typing-loader').classList.add('flex');
+
+            const activeModel = activeTurn === 'w' ? 'gemini-1.5-flash' : 'gemini-3-flash-preview';
+            const nameString = activeTurn === 'w' ? 'Gladiator White' : 'Gladiator Black';
+
+            const prompt = `
+                Active Arena Color Turn: ${activeTurn}
+                FEN Board: ${game.fen()}
+                History: ${game.history().join(', ')}
+                Legal Options: ${legal.join(', ')}
+
+                Instructions:
+                1. Pick exactly one move from standard legal options array list.
+                2. Formulate highly competitive strategic banter regarding this position. Keep comments under 2 sentences.
+                3. Respond in JSON strictly: "move" and "commentary".
+            `;
+
+            const payload = {
+                contents: [{ parts: [{ text: prompt }] }],
+                systemInstruction: { parts: [{ text: `You are dynamic elite chess Gladiator ${nameString}. Deliver competitive trash talk.` }] },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            move: { type: "STRING" },
+                            commentary: { type: "STRING" }
+                        },
+                        required: ["move", "commentary"]
+                    }
+                }
+            };
+
+            try {
+                const result = await queryGemini(payload, activeModel);
+                const text = result.candidates?.[0]?.content?.parts?.[0]?.text;
+                const parsed = JSON.parse(text);
+
+                const outcome = game.move(parsed.move.trim());
+                if (outcome) {
+                    highlightCoordinates(outcome.from, outcome.to, 'move');
+                    board.position(game.fen());
+                    updateTimelineState(outcome.san);
+                    updateCapturedPiecesAndValue();
+
+                    appendBanterLog(activeTurn, nameString, parsed.commentary);
+                    speakNarration(parsed.commentary);
+                } else {
+                    executeEmergencyFallbackRandomMove();
+                }
+            } catch(e) {
+                console.error("Spectator frame iteration failed:", e);
+                executeEmergencyFallbackRandomMove();
+            } finally {
+                document.getElementById('ai-typing-loader').classList.add('hidden');
+                document.getElementById('ai-typing-loader').classList.remove('flex');
+
+                if (isGameRunning && !game.game_over()) {
+                    spectateTimer = setTimeout(runSpectatorDuelCycle, 4500);
+                }
+            }
+        }
+
+        function stopSpectatorDuel() {
+            if (spectateTimer) {
+                clearTimeout(spectateTimer);
+                spectateTimer = null;
+            }
+        }
+
+        function appendBanterLog(turn, name, text) {
+            const container = document.getElementById('ai-commentary');
+            if (game.history().length === 1) container.innerHTML = '';
+            
+            const item = document.createElement('div');
+            item.className = `mb-3 animate-fade-in ${turn === 'w' ? 'text-left' : 'text-right'}`;
+            item.innerHTML = `
+                <div class="inline-block max-w-[85%] bg-stone-900 border border-stone-850 p-2.5 rounded-lg text-left">
+                    <span class="block text-[8px] font-mono font-bold uppercase tracking-widest text-classic-gold mb-1">${name}</span>
+                    <p class="text-[10px] text-stone-300 font-serif leading-relaxed">${text}</p>
+                </div>
+            `;
+            container.appendChild(item);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        // --- STREAMING_CHUNK: Opponent Brain Logic and Random Move Fallback Rules ---
+        // Fallback standard move router
+        function executeEmergencyFallbackRandomMove() {
+            if (game.game_over()) return;
+            const list = game.moves();
+            if (list.length === 0) return;
+            
+            const randIdx = Math.floor(Math.random() * list.length);
+            const choice = list[randIdx];
+            const outcome = game.move(choice);
+            if (outcome) {
+                highlightCoordinates(outcome.from, outcome.to, 'move');
+                board.position(game.fen());
+                updateTimelineState(outcome.san);
+                updateCapturedPiecesAndValue();
+            }
+        }
+
+        // --- STREAMING_CHUNK: Triggering Gemini Automated Actions ---
+        // Automated opponent engine
+        async function triggerAIOpponentMove() {
+            if (game.game_over()) return;
+
+            document.getElementById('ai-typing-loader').classList.remove('hidden');
+            document.getElementById('ai-typing-loader').classList.add('flex');
+
+            const legal = game.moves();
+            const difficulty = document.getElementById('ai-difficulty').value;
+
+            let sysInst = "You are an advanced Chess Engine playing as Black.";
+            let activeModel = document.getElementById('direct-model-select').value;
+
+            if (playMode === 'arena') {
+                sysInst = `You are playing Black matching the persona: "${currentAnonymousPersona.desc}". Elo level targets ${currentAnonymousPersona.elo}. Write concise commentary representing this. Never declare your real name.`;
+            }
+
+            const prompt = `
+                FEN Board: ${game.fen()}
+                History Log: ${game.history().join(', ')}
+                Difficulty setting style: ${difficulty}
+                Legal Coordinates Array: ${legal.join(', ')}
+
+                Instructions:
+                1. Pick exactly one move from Legal Coordinates list.
+                2. Output concise commentary describing your positional target state in 2 sentences.
+                3. Respond in JSON strictly: "move" and "banter".
+            `;
+
+            const payload = {
+                contents: [{ parts: [{ text: prompt }] }],
+                systemInstruction: { parts: [{ text: sysInst }] },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            move: { type: "STRING" },
+                            banter: { type: "STRING" }
+                        },
+                        required: ["move", "banter"]
+                    }
+                }
+            };
+
+            try {
+                const response = await queryGemini(payload, activeModel);
+                const text = response.candidates?.[0]?.content?.parts?.[0]?.text;
+                const parsed = JSON.parse(text);
+
+                const outcome = game.move(parsed.move.trim());
+                if (outcome) {
+                    highlightCoordinates(outcome.from, outcome.to, 'move');
+                    board.position(game.fen());
+                    updateTimelineState(outcome.san);
+                    updateCapturedPiecesAndValue();
+
+                    document.getElementById('ai-commentary').innerText = parsed.banter;
+                    speakNarration(parsed.banter);
+                } else {
+                    executeEmergencyFallbackRandomMove();
+                }
+            } catch(e) {
+                console.error("Opponent call sequence exception, falling back:", e);
+                executeEmergencyFallbackRandomMove();
+            } finally {
+                document.getElementById('ai-typing-loader').classList.add('hidden');
+                document.getElementById('ai-typing-loader').classList.remove('flex');
+            }
+        }
+
+        // --- STREAMING_CHUNK: Coaching Assistant, Threat Alert and Move Suggestion Engine ---
+        // Adaptive Live Coaching Advisor Updates
+        async function runAdaptiveLiveCoachAnalysis() {
+            if (playMode !== 'learn' || game.turn() !== 'w' || game.game_over()) return;
+
+            document.getElementById('coaching-advisor-text').innerText = "Co-pilot calculating tactical variants...";
+
+            const legal = game.moves();
+            const prompt = `
+                Board FEN: ${game.fen()}
+                Match History: ${game.history().join(', ')}
+                Options list: ${legal.join(', ')}
+
+                Instructions:
+                Evaluate the current position. Identify Black's biggest threat and suggest the best response move for White.
+                Respond strictly in JSON:
+                - "threat": "Description of Black's threat, or None"
+                - "bestMove": "Suggested SAN move for White"
+                - "from": "Origin square coordinates"
+                - "to": "Destination square coordinates"
+                - "explanation": "Strategic description"
+            `;
+
+            const payload = {
+                contents: [{ parts: [{ text: prompt }] }],
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            threat: { type: "STRING" },
+                            bestMove: { type: "STRING" },
+                            from: { type: "STRING" },
+                            to: { type: "STRING" },
+                            explanation: { type: "STRING" }
+                        },
+                        required: ["threat", "bestMove", "from", "to", "explanation"]
+                    }
+                }
+            };
+
+            try {
+                const response = await queryGemini(payload, "gemini-3-flash-preview");
+                const text = response.candidates?.[0]?.content?.parts?.[0]?.text;
+                const parsed = JSON.parse(text);
+
+                document.getElementById('coaching-advisor-text').innerHTML = `
+                    <span class="text-cyan-400 font-bold block mb-1">Recommended: ${parsed.bestMove}</span>
+                    <span class="block text-[9.5px] leading-relaxed">${parsed.explanation}</span>
+                    ${parsed.threat.toLowerCase() !== 'none' ? `<span class="block mt-1 text-rose-400 font-bold">⚠️ Threat Alert: ${parsed.threat}</span>` : ''}
+                `;
+
+                // Highlight squares dynamically
+                highlightCoordinates(parsed.from, parsed.to, 'coach');
+                if (parsed.threat.toLowerCase() !== 'none') {
+                    // Highlight threat indicators
+                    highlightThreatIndicators();
+                }
+            } catch(e) {
+                console.error("Co-pilot advisory calculation skipped:", e);
+                document.getElementById('coaching-advisor-text').innerText = "Advisor tracking limits exceeded. Make your move.";
+            }
+        }
+
+        // Check and highlight King if in check, or general threats
+        function highlightThreatIndicators() {
+            const history = game.history({ verbose: true });
+            if (history.length > 0) {
+                const lastMove = history[history.length - 1];
+                highlightCoordinates(lastMove.from, lastMove.to, 'threat');
+            }
+        }
+
+        // --- STREAMING_CHUNK: Dynamic Tactical Hints ---
+        // Immediate tactical hint call
+        async function getTacticalHint() {
+            if (game.game_over()) return;
+            showCustomToast("Calculating optimal line trajectory...");
+
+            const legal = game.moves();
+            const prompt = `
+                FEN state: ${game.fen()}
+                Legal Move list: ${legal.join(', ')}
+
+                Recommend the single best move. Respond strictly in JSON:
+                - "move": "SAN representation of the move"
+                - "from": "Origin coordinate square"
+                - "to": "Destination coordinate square"
+                - "explanation": "Strategic explanation"
+            `;
+
+            const payload = {
+                contents: [{ parts: [{ text: prompt }] }],
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            move: { type: "STRING" },
+                            from: { type: "STRING" },
+                            to: { type: "STRING" },
+                            explanation: { type: "STRING" }
+                        },
+                        required: ["move", "from", "to", "explanation"]
+                    }
+                }
+            };
+
+            try {
+                const response = await queryGemini(payload, "gemini-3-flash-preview");
+                const text = response.candidates?.[0]?.content?.parts?.[0]?.text;
+                const parsed = JSON.parse(text);
+
+                highlightCoordinates(parsed.from, parsed.to, 'hint');
+                document.getElementById('ai-commentary').innerText = `💡 Hint Suggestion: Try playing ${parsed.move}. ${parsed.explanation}`;
+                speakNarration(`You should consider playing ${parsed.move}.`);
+            } catch(e) {
+                console.error("Hint call failed:", e);
+                showCustomToast("Failed calculating tactical lines.");
+            }
+        }
+
+        function highlightCoordinates(from, to, type) {
+            $('.square-55d63').removeClass('highlight-move highlight-hint highlight-threat highlight-coach');
+            if (type === 'move') {
+                $(`.square-${from}`).addClass('highlight-move');
+                $(`.square-${to}`).addClass('highlight-move');
+            } else if (type === 'hint') {
+                $(`.square-${from}`).addClass('highlight-hint');
+                $(`.square-${to}`).addClass('highlight-hint');
+            } else if (type === 'threat') {
+                $(`.square-${from}`).addClass('highlight-threat');
+                $(`.square-${to}`).addClass('highlight-threat');
+            } else if (type === 'coach') {
+                $(`.square-${from}`).addClass('highlight-coach');
+                $(`.square-${to}`).addClass('highlight-coach');
+            }
+        }
+
+        // --- STREAMING_CHUNK: Tactical Advisor Chat System ---
+        // Coach chat submission handler
+        async function handleCoachChat(e) {
+            e.preventDefault();
+            const input = document.getElementById('chat-input-text');
+            const message = input.value.trim();
+            if (!message) return;
+
+            appendChatMessage('user', message);
+            input.value = '';
+
+            document.getElementById('ai-typing-loader').classList.remove('hidden');
+            document.getElementById('ai-typing-loader').classList.add('flex');
+
+            const prompt = `
+                Board FEN: ${game.fen()}
+                Match history list: ${game.history().join(', ')}
+                User Message: ${message}
+
+                Instructions:
+                Act as a professional grandmaster coach advisor. Provide direct, highly strategic answers regarding the current board position and state.
+            `;
+
+            const payload = {
+                contents: [{ parts: [{ text: prompt }] }],
+                systemInstruction: { parts: [{ text: "You are an elite premium coach advisor offering granular chess tips." }] }
+            };
+
+            try {
+                const response = await queryGemini(payload, "gemini-3-flash-preview");
+                const reply = response.candidates?.[0]?.content?.parts?.[0]?.text;
+                appendChatMessage('coach', reply);
+                speakNarration(reply);
+            } catch(e) {
+                console.error("Coach chat query failed:", e);
+                appendChatMessage('coach', "Apologies, tracking channels are currently saturated. Try again.");
+            } finally {
+                document.getElementById('ai-typing-loader').classList.add('hidden');
+                document.getElementById('ai-typing-loader').classList.remove('flex');
+            }
+        }
+
+        function appendChatMessage(sender, text) {
+            const container = document.getElementById('chat-messages-log');
+            if (container.children.length === 1 && container.children[0].classList.contains('text-stone-500')) {
+                container.innerHTML = '';
+            }
+
+            const bubble = document.createElement('div');
+            if (sender === 'user') {
+                bubble.className = "flex justify-end animate-fade-in";
+                bubble.innerHTML = `
+                    <div class="max-w-[85%] bg-stone-900 border border-stone-850 p-2 rounded-lg text-xs leading-relaxed text-stone-200">
+                        ${text}
+                    </div>
+                `;
+            } else {
+                bubble.className = "flex justify-start animate-fade-in";
+                bubble.innerHTML = `
+                    <div class="max-w-[85%] bg-[#121620] border border-stone-850 p-2 rounded-lg text-xs leading-relaxed text-stone-200">
+                        <span class="block text-[8px] font-mono font-bold text-classic-gold uppercase mb-0.5">Arena Coach</span>
+                        ${text}
+                    </div>
+                `;
+            }
+            container.appendChild(bubble);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        // --- STREAMING_CHUNK: Timelines, Move History and Replay Timelines ---
+        // Chronological timeline scrubbing setup
+        function updateTimelineState(san) {
+            const currentFen = game.fen();
+            moveHistoryStates.push({ fen: currentFen, san: san });
+            currentTimelineIndex = moveHistoryStates.length - 1;
+            renderReplayTimeline();
+        }
+
+        function renderReplayTimeline() {
+            const container = document.getElementById('replay-timeline-list');
+            if (moveHistoryStates.length === 0) {
+                container.innerHTML = `<div class="text-stone-500 italic text-center py-6">Timeline is built automatically as moves are registered.</div>`;
+                return;
+            }
+            container.innerHTML = '';
+            moveHistoryStates.forEach((st, idx) => {
+                const btn = document.createElement('button');
+                btn.className = `w-full text-left py-1 px-2 border border-stone-900 rounded font-mono text-[9px] hover:bg-stone-900 transition flex justify-between items-center ${idx === currentTimelineIndex ? 'bg-classic-gold/10 text-classic-gold border-classic-gold/30' : 'text-stone-300'}`;
+                btn.onclick = () => scrubToTimelineIndex(idx);
+                btn.innerHTML = `
+                    <span>Move ${idx + 1}</span>
+                    <span class="font-bold">${st.san}</span>
+                `;
+                container.appendChild(btn);
+            });
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function scrubToTimelineIndex(idx) {
+            if (idx < 0 || idx >= moveHistoryStates.length) return;
+            currentTimelineIndex = idx;
+            board.position(moveHistoryStates[idx].fen);
+            renderReplayTimeline();
+        }
+
+        // --- STREAMING_CHUNK: Post-Mortem Game Analysis Report Engine ---
+        // Game post-mortem generation system
+        async function runGamePostMortemAnalysis() {
+            if (moveHistoryStates.length === 0) {
+                showCustomToast("No game history recorded yet to analyze.");
+                return;
+            }
+
+            document.getElementById('analysis-modal').classList.remove('hidden');
+            document.getElementById('analysis-loader').classList.remove('hidden');
+            document.getElementById('analysis-content').classList.add('hidden');
+
+            const listSans = moveHistoryStates.map(h => h.san);
+            const prompt = `
+                PGN Move Array: ${listSans.join(', ')}
+
+                Instructions:
+                1. Identify the chess opening system played.
+                2. Identify the single biggest critical mistake/blunder move.
+                3. Identify the tactical MVP piece.
+                4. Provide 3 specific grandmaster pointers for strategy improvements.
+                Respond strictly in JSON:
+                - "openingTitle": "Title of opening played"
+                - "openingDesc": "Summary describing the opening"
+                - "blunder": "Description of the critical turn or blunder move"
+                - "mvp": "The piece that dominated strategic lines"
+                - "pointers": ["Array of three descriptive advice items"]
+            `;
+
+            const payload = {
+                contents: [{ parts: [{ text: prompt }] }],
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            openingTitle: { type: "STRING" },
+                            openingDesc: { type: "STRING" },
+                            blunder: { type: "STRING" },
+                            mvp: { type: "STRING" },
+                            pointers: {
+                                type: "ARRAY",
+                                items: { type: "STRING" }
+                            }
+                        },
+                        required: ["openingTitle", "openingDesc", "blunder", "mvp", "pointers"]
+                    }
+                }
+            };
+
+            try {
+                const response = await queryGemini(payload, "gemini-3-flash-preview");
+                const text = response.candidates?.[0]?.content?.parts?.[0]?.text;
+                const parsed = JSON.parse(text);
+
+                document.getElementById('analysis-opening-title').innerText = parsed.openingTitle;
+                document.getElementById('analysis-opening-desc').innerText = parsed.openingDesc;
+                document.getElementById('analysis-blunder').innerText = parsed.blunder;
+                document.getElementById('analysis-mvp').innerText = parsed.mvp;
+
+                const list = document.getElementById('analysis-pointers');
+                list.innerHTML = '';
+                parsed.pointers.forEach(p => {
+                    const li = document.createElement('li');
+                    li.innerText = p;
+                    list.appendChild(li);
+                });
+
+                document.getElementById('analysis-loader').classList.add('hidden');
+                document.getElementById('analysis-content').classList.remove('hidden');
+
+                // Task completion updates
+                evaluateMissionsOnMatchDone(true);
+            } catch(e) {
+                console.error("Post-Mortem compilation failed:", e);
+                document.getElementById('analysis-loader').classList.add('hidden');
+                showCustomToast("Analysis engine failed. Ensure FEN states are valid.");
+            }
+        }
+
+        function evaluateMissionsOnMatchDone(isWin) {
+            // Evaluates progress trackers for custom achievements
+            let stateChanged = false;
+            arenaStats.missions.forEach(m => {
+                if (m.id === "win_ai" && isWin && !m.done) {
+                    m.current = 1;
+                    m.done = true;
+                    arenaStats.xp += m.rewardXp;
+                    stateChanged = true;
+                    showCustomToast(`Mission Complete! Earned ${m.rewardXp} XP`);
+                }
+            });
+            if (stateChanged) {
+                saveArenaStats();
+                loadArenaStats();
+            }
+        }
+
+        // --- STREAMING_CHUNK: Clock Timers and Game Lifecycle Management ---
+        // Match timers
+        function startMatchClocks() {
+            stopMatchClocks();
+            timerInterval = setInterval(() => {
+                if (game.turn() === 'w') {
+                    if (activeWhiteTimer > 0) {
+                        activeWhiteTimer--;
+                        renderTimerValue('timer-white', activeWhiteTimer);
+                    } else {
+                        handleTimeoutLoss('w');
+                    }
+                } else {
+                    if (activeBlackTimer > 0) {
+                        activeBlackTimer--;
+                        renderTimerValue('timer-black', activeBlackTimer);
+                    } else {
+                        handleTimeoutLoss('b');
+                    }
+                }
+            }, 1000);
+        }
+
+        function stopMatchClocks() {
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+        }
+
+        function renderTimerValue(elementId, val) {
+            const minutes = Math.floor(val / 60);
+            const seconds = val % 60;
+            document.getElementById(elementId).innerText = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+        }
+
+        function handleTimeoutLoss(losingTurn) {
+            stopMatchClocks();
+            isGameRunning = false;
+            stopSpectatorDuel();
+
+            const winner = losingTurn === 'w' ? 'Black' : 'White';
+            showCustomToast(`Match over. ${winner} won on time depletion.`);
+
+            if (winner === 'White') {
+                arenaStats.elo += 15;
+                arenaStats.xp += 100;
+            } else {
+                arenaStats.elo = Math.max(1000, arenaStats.elo - 10);
+            }
+            saveArenaStats();
+            loadArenaStats();
+        }
+
+        // --- STREAMING_CHUNK: Board Integration & Move Validations ---
+        // Drag drop integration hooks
+        function onDragStart(source, piece, position, orientation) {
+            if (game.game_over() || !isGameRunning) return false;
+            if (playMode === 'spectate') return false; // Spectate is automated
+
+            // White is human, Black is AI in solo play modes
+            if (playMode !== 'friend') {
+                if (piece.search(/^b/) !== -1) return false;
+            } else {
+                // Pass & play matches actual turn
+                if (game.turn() !== piece.charAt(0)) return false;
+            }
+        }
+
+        function onDrop(source, target) {
+            // Execute move
+            const move = game.move({
+                from: source,
+                to: target,
+                promotion: 'q'
+            });
+
+            if (move === null) return 'snapback';
+
+            highlightCoordinates(move.from, move.to, 'move');
+            updateTimelineState(move.san);
+            updateCapturedPiecesAndValue();
+
+            // Task checks
+            let statsUpdated = false;
+            if (move.flags.includes('k') || move.flags.includes('q')) {
+                arenaStats.missions.forEach(m => {
+                    if (m.id === 'castle' && !m.done) {
+                        m.current = 1; m.done = true;
+                        arenaStats.xp += m.rewardXp;
+                        statsUpdated = true;
+                    }
+                });
+            }
+
+            if (game.in_check()) {
+                arenaStats.missions.forEach(m => {
+                    if (m.id === 'check' && !m.done) {
+                        m.current = 1; m.done = true;
+                        arenaStats.xp += m.rewardXp;
+                        statsUpdated = true;
+                    }
+                });
+            }
+
+            if (statsUpdated) {
+                saveArenaStats();
+                loadArenaStats();
+            }
+
+            if (game.game_over()) {
+                handleMatchEnd();
+            } else {
+                if (playMode !== 'friend' && playMode !== 'spectate') {
+                    setTimeout(triggerAIOpponentMove, 300);
+                } else if (playMode === 'learn') {
+                    setTimeout(runAdaptiveLiveCoachAnalysis, 400);
+                }
+            }
+        }
+
+        function onSnapEnd() {
+            board.position(game.fen());
+        }
+
+        function handleMatchEnd() {
+            stopMatchClocks();
+            isGameRunning = false;
+
+            if (game.in_checkmate()) {
+                const winner = game.turn() === 'w' ? 'Black' : 'White';
+                showCustomToast(`Checkmate delivered! ${winner} is victorious.`);
+                if (winner === 'White') {
+                    arenaStats.elo += 18;
+                    arenaStats.xp += 150;
+                    evaluateMissionsOnMatchDone(true);
+                } else {
+                    arenaStats.elo = Math.max(1000, arenaStats.elo - 12);
+                }
+            } else {
+                showCustomToast("Game finished in a Draw structural state.");
+            }
+            saveArenaStats();
+            loadArenaStats();
+        }
+
+        // --- STREAMING_CHUNK: Attaching Event Binders & System Initializer on DOM Load ---
+        $(document).ready(function() {
+            loadArenaStats();
+
+            // Configure Chessboard representation
+            const config = {
+                draggable: true,
+                position: 'start',
+                onDragStart: onDragStart,
+                onDrop: onDrop,
+                onSnapEnd: onSnapEnd,
+                pieceTheme: 'https://chessboardjs.com/img/chesspieces/wikipedia/{piece}.png'
+            };
+            board = Chessboard('board', config);
+            window.addEventListener('resize', board.resize);
+
+            // Bind start
+            $('#start-btn').click(function() {
+                if (isGameRunning) {
+                    stopMatchClocks();
+                    stopSpectatorDuel();
+                    isGameRunning = false;
+                    $(this).html('<i class="fa-solid fa-play text-xs mb-0.5"></i><span class="text-[8px] tracking-wider uppercase font-bold">Resume</span>');
+                } else {
+                    isGameRunning = true;
+                    startMatchClocks();
+                    $(this).html('<i class="fa-solid fa-pause text-xs mb-0.5"></i><span class="text-[8px] tracking-wider uppercase font-bold">Pause</span>');
+                    showCustomToast("Match clashing processes engaged.");
+
+                    if (playMode === 'spectate') {
+                        runSpectatorDuelCycle();
+                    } else if (game.turn() === 'b') {
+                        triggerAIOpponentMove();
+                    }
+                }
+            });
+
+            // Bind resets
+            $('#reset-btn').click(function() {
+                stopMatchClocks();
+                stopSpectatorDuel();
+                game.reset();
+                board.start();
+                isGameRunning = false;
+                activeWhiteTimer = 600;
+                activeBlackTimer = 600;
+                moveHistoryStates = [];
+                currentTimelineIndex = -1;
+
+                renderTimerValue('timer-white', 600);
+                renderTimerValue('timer-black', 600);
+                renderReplayTimeline();
+                updateCapturedPiecesAndValue();
+
+                $('#start-btn').html('<i class="fa-solid fa-play text-xs mb-0.5"></i><span class="text-[8px] tracking-wider uppercase font-bold">Start</span>');
+                $('.square-55d63').removeClass('highlight-move highlight-hint highlight-threat highlight-coach');
+            });
+
+            // Bind Undo (Rewinds 2 steps if vs AI to keep it as White's turn, or 1 step if Offline Friend)
+            $('#undo-btn').click(function() {
+                if (moveHistoryStates.length === 0) return;
+                
+                game.undo();
+                moveHistoryStates.pop();
+                
+                if (playMode !== 'friend' && playMode !== 'spectate') {
+                    game.undo();
+                    moveHistoryStates.pop();
+                }
+                
+                board.position(game.fen());
+                currentTimelineIndex = moveHistoryStates.length - 1;
+                renderReplayTimeline();
+                updateCapturedPiecesAndValue();
+                showCustomToast("Moves rewind executed.");
+            });
+
+            // Bind direct Hints
+            $('#hint-btn').click(getTacticalHint);
+
+            // Menu overlay toggle keys
+            $('#menu-btn').click(() => {
+                $('#sidebar').removeClass('-translate-x-full');
+                $('#sidebar-overlay').removeClass('hidden');
+            });
+            $('#close-menu-btn, #sidebar-overlay').click(() => {
+                $('#sidebar').addClass('-translate-x-full');
+                $('#sidebar-overlay').addClass('hidden');
+            });
+
+            // Save sidebar modifications
+            $('#save-sidebar-settings').click(() => {
+                const name = $('#player-name-input').val().trim();
+                if (name) {
+                    document.getElementById('white-name-lbl').innerText = name;
+                }
+                $('#sidebar').addClass('-translate-x-full');
+                $('#sidebar-overlay').addClass('hidden');
+                showCustomToast("Configurations compiled successfully.");
+            });
+
+            // Key hiding triggers
+            $('#toggle-key-visibility').click(function() {
+                const el = document.getElementById('api-key');
+                if (el.type === "password") {
+                    el.type = "text";
+                    $(this).html('<i class="fa-solid fa-eye-slash text-[11px]"></i>');
+                } else {
+                    el.type = "password";
+                    $(this).html('<i class="fa-solid fa-eye text-[11px]"></i>');
+                }
+            });
+
+            // Board theme selector configurations
+            $('#board-theme-select').change(function() {
+                const selected = $(this).val();
+                const frame = document.getElementById('board');
+                frame.className = "w-full h-full " + selected;
+            });
+
+            // Navigation tabs toggles
+            $('#tab-insight-btn').click(function() {
+                toggleTab('insight');
+            });
+            $('#tab-chat-btn').click(function() {
+                toggleTab('chat');
+            });
+            $('#tab-replay-btn').click(function() {
+                toggleTab('replay');
+            });
+            $('#tab-community-btn').click(function() {
+                toggleTab('community');
+            });
+
+            function toggleTab(id) {
+                ['insight', 'chat', 'replay', 'community'].forEach(tab => {
+                    const btn = document.getElementById(`tab-${tab}-btn`);
+                    const pane = document.getElementById(`panel-${tab}`);
+                    if (tab === id) {
+                        btn.className = "text-[9px] font-bold uppercase tracking-wider border-b-2 border-classic-gold pb-1 text-stone-100";
+                        pane.classList.remove('hidden');
+                    } else {
+                        btn.className = "text-[9px] font-bold uppercase tracking-wider text-stone-400 pb-1 hover:text-stone-200";
+                        pane.classList.add('hidden');
+                    }
+                });
+            }
+
+            // Mode selection keys handlers
+            $('.mode-select-btn').click(function() {
+                $('.mode-select-btn').removeClass('border-2 border-classic-gold bg-classic-gold/5').addClass('border border-stone-850');
+                $(this).removeClass('border border-stone-850').addClass('border-2 border-classic-gold bg-classic-gold/5');
+                
+                const chosen = $(this).attr('data-mode');
+                playMode = chosen;
+
+                document.getElementById('active-mode-text').innerText = chosen.toUpperCase() + " BATTLE";
+
+                if (chosen === 'arena') {
+                    // Pull random anonymous opponent details
+                    const rand = anonymousPersonaList[Math.floor(Math.random() * anonymousPersonaList.length)];
+                    currentAnonymousPersona = rand;
+                    
+                    document.getElementById('black-name-lbl').innerText = "Secret Identity Arena Opponent";
+                    document.getElementById('black-sub-lbl').innerText = `ELO rating range: ${rand.elo - 50} - ${rand.elo + 50}`;
+                    document.getElementById('arena-reveal-deck').classList.remove('hidden');
+                } else {
+                    document.getElementById('black-name-lbl').innerText = "Gemini AI Strategic Engine";
+                    document.getElementById('black-sub-lbl').innerText = "Calculated ELO: 1550";
+                    document.getElementById('arena-reveal-deck').classList.add('hidden');
+                }
+
+                showCustomToast(`Play mode swapped to ${chosen}.`);
+            });
+
+            // Reveal secret opponent
+            $('#reveal-anonymous-btn').click(() => {
+                document.getElementById('reveal-persona-title').innerText = currentAnonymousPersona.name;
+                document.getElementById('reveal-persona-desc').innerText = currentAnonymousPersona.desc;
+                document.getElementById('reveal-modal').classList.remove('hidden');
+            });
+            $('#close-reveal-modal').click(() => {
+                document.getElementById('reveal-modal').classList.add('hidden');
+            });
+
+            // Coach advisor submission handler
+            $('#chat-submit-form').submit(handleCoachChat);
+
+            // Mute voice keys
+            $('#speech-toggle-btn').click(function() {
+                isTtsEnabled = !isTtsEnabled;
+                if (isTtsEnabled) {
+                    $(this).html('<i class="fa-solid fa-volume-high text-base"></i>');
+                } else {
+                    $(this).html('<i class="fa-solid fa-volume-xmark text-base"></i>');
+                }
+            });
+
+            // Post-mortem trigger
+            $('#post-mortem-trigger-btn').click(runGamePostMortemAnalysis);
+            $('#close-analysis-modal').click(() => {
+                document.getElementById('analysis-modal').classList.add('hidden');
+            });
+
+            // Timeline navigation scrubbers
+            $('#replay-btn-first').click(() => scrubToTimelineIndex(0));
+            $('#replay-btn-last').click(() => scrubToTimelineIndex(moveHistoryStates.length - 1));
+            $('#replay-btn-prev').click(() => scrubToTimelineIndex(Math.max(0, currentTimelineIndex - 1)));
+            $('#replay-btn-next').click(() => scrubToTimelineIndex(Math.min(moveHistoryStates.length - 1, currentTimelineIndex + 1)));
+        });
+    </script>
+</body>
+</html>
